@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inventory & Purchasing System</title>
+<style>
+:root{--bg:#f3f6fb;--card:#fff;--ink:#172033;--muted:#697586;--line:#e4e9f1;--blue:#2457d6;--green:#16845b;--red:#c0394b;--amber:#a66a09}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Arial,sans-serif}
+header{background:#172b4d;color:#fff;padding:18px 22px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{font-size:20px;margin:0}header small{color:#cbd5e1}
+nav{display:flex;gap:7px;flex-wrap:wrap;padding:12px 18px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+nav button,.btn{border:0;border-radius:8px;padding:10px 13px;background:#eaf0ff;color:#2449a6;font-weight:700;cursor:pointer}
+nav button.active,.btn.primary{background:var(--blue);color:#fff}.btn.green{background:var(--green);color:#fff}.btn.danger{background:#fff0f1;color:var(--red)}.btn.gray{background:#eef1f5;color:#344054}
+main{max-width:1200px;margin:20px auto;padding:0 16px}.tab{display:none}.tab.active{display:block}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:18px}
+.card,.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 2px 8px #172b4d08}
+.metric{font-size:25px;font-weight:800;margin-top:6px}.muted{color:var(--muted)}h2{font-size:19px;margin:0 0 14px}h3{font-size:15px;margin:0 0 12px}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:12px}.col6{grid-column:span 6}.col12{grid-column:span 12}
+form .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+label{display:block;font-weight:700;font-size:12px;color:#475467;margin-bottom:5px}
+input,select,textarea{width:100%;border:1px solid #cfd7e3;border-radius:8px;padding:10px;background:#fff;color:var(--ink);font:inherit}
+textarea{min-height:70px;resize:vertical}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff}
+table{border-collapse:collapse;width:100%;min-width:700px}th,td{text-align:left;padding:10px 11px;border-bottom:1px solid var(--line);white-space:nowrap}th{background:#f7f9fc;color:#475467;font-size:12px}tr:last-child td{border-bottom:0}
+.tag{display:inline-block;padding:3px 8px;border-radius:20px;background:#e9f7f0;color:#13734e;font-size:11px;font-weight:700}.tag.low{background:#fff2dc;color:#8b5b08}
+.toolbar{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0}
+.toolbar input{max-width:280px}.hint{background:#eef4ff;border:1px solid #d8e5ff;padding:10px 12px;border-radius:9px;color:#344b7c;margin:12px 0}
+.empty{text-align:center;color:var(--muted);padding:22px}.right{text-align:right}.small{font-size:12px}
+@media(max-width:650px){header{padding:15px}nav{position:static;padding:10px}nav button{flex:1 1 30%}.col6{grid-column:span 12}main{margin:14px auto}}
+@media print{header,nav,.no-print,form,.toolbar .btn{display:none!important}body{background:#fff}main{max-width:none;margin:0}.tab{display:none!important}.tab.active{display:block!important}.panel,.card{box-shadow:none}}
+</style>
+</head>
+<body>
+<header><div><h1>Inventory Management</h1><small>Purchasing • Delivery • Allocation • Stock Monitoring</small></div><div class="small">Local data storage on this device</div></header>
+<nav class="no-print">
+<button class="active" data-tab="dashboard">Dashboard</button><button data-tab="inventory">Inventory</button><button data-tab="purchase">Purchased Log</button><button data-tab="delivery">Delivery</button><button data-tab="allocation">Allocation</button><button data-tab="history">Transaction History</button>
+</nav>
+<main>
+<section id="dashboard" class="tab active">
+<h2>Dashboard</h2><div class="cards">
+<div class="card"><div class="muted">Item Types</div><div class="metric" id="mItems">0</div></div>
+<div class="card"><div class="muted">Total Stock</div><div class="metric" id="mStock">0</div></div>
+<div class="card"><div class="muted">Low Stock Items</div><div class="metric" id="mLow">0</div></div>
+<div class="card"><div class="muted">Total Allocated</div><div class="metric" id="mAllocated">0</div></div>
+</div>
+<div class="panel"><h3>Recent Transactions</h3><div id="recent"></div></div>
+</section>
+
+<section id="inventory" class="tab">
+<h2>Inventory</h2>
+<div class="hint">Ang stock dito ay awtomatikong nadadagdagan kapag nag-save ng Purchased Log o Delivery, at nababawasan kapag may Allocation.</div>
+<div class="panel">
+<h3>Add / Update Item</h3><form id="itemForm"><input type="hidden" id="itemEditId"><div class="fields">
+<div><label>Item Code / SKU</label><input id="itemCode" placeholder="e.g. ITM-001"></div>
+<div><label>Item Name *</label><input id="itemName" required placeholder="Item name"></div>
+<div><label>Category</label><input id="itemCategory" placeholder="Category"></div>
+<div><label>Unit *</label><input id="itemUnit" required placeholder="pcs, box, kg"></div>
+<div><label>Opening Stock</label><input id="itemOpening" type="number" min="0" step="any" value="0"></div>
+<div><label>Reorder Level</label><input id="itemReorder" type="number" min="0" step="any" value="0"></div>
+</div><div class="actions"><button class="btn primary" type="submit">Save Item</button><button class="btn gray" type="reset" id="clearItem">Clear</button></div></form></div>
+<div class="toolbar"><input id="inventorySearch" placeholder="Search inventory..."><button class="btn gray" onclick="exportCSV('inventory')">Export CSV</button></div>
+<div class="table-wrap" id="inventoryTable"></div>
+</section>
+
+<section id="purchase" class="tab">
+<h2>Purchased Log</h2>
+<div class="hint">Bawat saved purchase ay automatic na nagdadagdag ng quantity sa Inventory at gumagawa ng transaction record.</div>
+<div class="panel"><form id="purchaseForm"><div class="fields">
+<div><label>Date *</label><input id="pDate" type="date" required></div>
+<div><label>Supplier</label><input id="pSupplier" placeholder="Supplier name"></div>
+<div><label>Item *</label><select id="pItem" required></select></div>
+<div><label>Quantity *</label><input id="pQty" type="number" min="0.001" step="any" required></div>
+<div><label>Unit Cost</label><input id="pCost" type="number" min="0" step="any" value="0"></div>
+<div><label>Reference / PO No.</label><input id="pRef" placeholder="PO / receipt no."></div>
+</div><div class="actions"><button class="btn primary" type="submit">Save Purchase & Add to Inventory</button></div></form></div>
+<div class="toolbar"><input id="purchaseSearch" placeholder="Search purchases..."><button class="btn gray" onclick="exportCSV('purchases')">Export CSV</button></div><div class="table-wrap" id="purchaseTable"></div>
+</section>
+
+<section id="delivery" class="tab">
+<h2>Delivery Log</h2>
+<div class="hint">I-record ang aktuwal na natanggap na delivery. Ang quantity ay idaragdag sa inventory. Kung ang delivery ay galing sa purchase na na-log na, huwag itong i-log ulit dito para maiwasan ang doble na stock.</div>
+<div class="panel"><form id="deliveryForm"><div class="fields">
+<div><label>Delivery Date *</label><input id="dDate" type="date" required></div>
+<div><label>Supplier / From</label><input id="dSupplier"></div>
+<div><label>Item *</label><select id="dItem" required></select></div>
+<div><label>Quantity Received *</label><input id="dQty" type="number" min="0.001" step="any" required></div>
+<div><label>DR / Reference No.</label><input id="dRef"></div>
+<div><label>Received By</label><input id="dBy"></div>
+</div><div class="actions"><button class="btn primary" type="submit">Save Delivery & Add Stock</button></div></form></div>
+<div class="toolbar"><input id="deliverySearch" placeholder="Search deliveries..."><button class="btn gray" onclick="exportCSV('deliveries')">Export CSV</button></div><div class="table-wrap" id="deliveryTable"></div>
+</section>
+
+<section id="allocation" class="tab">
+<h2>Allocation Log</h2>
+<div class="hint">Ang allocation ay nagbabawas sa available inventory at nagtatala kung kanino o saang department/site inilaan ang item. Hindi puwedeng mag-allocate nang higit sa available stock.</div>
+<div class="panel"><form id="allocationForm"><div class="fields">
+<div><label>Allocation Date *</label><input id="aDate" type="date" required></div>
+<div><label>Item *</label><select id="aItem" required></select></div>
+<div><label>Quantity *</label><input id="aQty" type="number" min="0.001" step="any" required></div>
+<div><label>Allocated To / Department *</label><input id="aTo" required placeholder="Person, department, project"></div>
+<div><label>Purpose / Location</label><input id="aPurpose"></div>
+<div><label>Reference No.</label><input id="aRef"></div>
+</div><div class="actions"><button class="btn primary" type="submit">Save Allocation & Deduct Stock</button></div></form></div>
+<div class="toolbar"><input id="allocationSearch" placeholder="Search allocations..."><button class="btn gray" onclick="exportCSV('allocations')">Export CSV</button></div><div class="table-wrap" id="allocationTable"></div>
+</section>
+
+<section id="history" class="tab">
+<h2>Transaction History</h2><div class="toolbar"><input id="historySearch" placeholder="Search all transactions..."><button class="btn gray" onclick="exportCSV('history')">Export CSV</button><button class="btn gray" onclick="window.print()">Print</button></div><div class="table-wrap" id="historyTable"></div>
+</section>
+<div class="actions no-print" style="justify-content:flex-end;margin:22px 0"><button class="btn gray" onclick="backupData()">Download Backup</button><button class="btn gray" onclick="document.getElementById('restoreFile').click()">Restore Backup</button><input id="restoreFile" type="file" accept="application/json" hidden></div>
+<p class="muted small">Note: Data is saved in this browser/device. Use Download Backup regularly, especially before clearing browser data or changing devices.</p>
+</main>
+<script>
+const KEY='inventory_manager_v1';
+let db=load();
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||{items:[],purchases:[],deliveries:[],allocations:[],history:[]}}catch(e){return {items:[],purchases:[],deliveries:[],allocations:[],history:[]}}}
+function save(){localStorage.setItem(KEY,JSON.stringify(db));render()}
+function id(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function today(){return new Date().toISOString().slice(0,10)}
+function num(v){return Number(v||0)}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function itemById(x){return db.items.find(i=>i.id===x)}
+function stock(i){return num(i.opening)+db.purchases.filter(x=>x.itemId===i.id).reduce((a,x)=>a+num(x.qty),0)+db.deliveries.filter(x=>x.itemId===i.id).reduce((a,x)=>a+num(x.qty),0)-db.allocations.filter(x=>x.itemId===i.id).reduce((a,x)=>a+num(x.qty),0)}
+function log(type,record){db.history.unshift({id:id(),type,date:record.date,item:record.itemName,qty:record.qty,detail:record.detail||'',ref:record.ref||''})}
+function options(selectId){let el=document.getElementById(selectId),old=el.value;el.innerHTML='<option value="">Select item</option>'+db.items.map(i=>`<option value="${i.id}">${esc(i.name)} (${esc(i.unit)}) — Stock: ${stock(i)}</option>`).join('');if(db.items.some(i=>i.id===old))el.value=old}
+function table(headers,rows){if(!rows.length)return '<div class="empty">No records yet.</div>';return '<table><thead><tr>'+headers.map(h=>`<th>${h}</th>`).join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table>'}
+function filterRows(rows,query){let q=(query||'').toLowerCase();return q?rows.filter(r=>r.toLowerCase().includes(q)):rows}
+function renderInventory(){let rows=db.items.map(i=>{let s=stock(i),low=s<=num(i.reorder);return `<tr><td>${esc(i.code)}</td><td><b>${esc(i.name)}</b></td><td>${esc(i.category)}</td><td>${esc(i.unit)}</td><td>${s}</td><td>${i.reorder}</td><td><span class="tag ${low?'low':''}">${low?'LOW STOCK':'OK'}</span></td><td class="no-print"><button class="btn gray" onclick="editItem('${i.id}')">Edit</button> <button class="btn danger" onclick="deleteItem('${i.id}')">Delete</button></td></tr>`});rows=filterRows(rows,document.getElementById('inventorySearch').value);document.getElementById('inventoryTable').innerHTML=table(['Code','Item','Category','Unit','On Hand','Reorder Level','Status','Actions'],rows)}
+function renderLog(type,elId,searchId){let data=db[type],rows=data.slice().reverse().map(x=>{let item=itemById(x.itemId);return `<tr><td>${esc(x.date)}</td><td>${esc(x.itemName)}</td><td>${x.qty} ${esc(x.unit)}</td><td>${esc(x.party||x.to||'')}</td><td>${esc(x.ref||'')}</td><td>${esc(x.extra||'')}</td></tr>`});rows=filterRows(rows,document.getElementById(searchId).value);document.getElementById(elId).innerHTML=table(['Date','Item','Quantity','Supplier / Allocated To','Reference','Details'],rows)}
+function render(){['pItem','dItem','aItem'].forEach(options);renderInventory();renderLog('purchases','purchaseTable','purchaseSearch');renderLog('deliveries','deliveryTable','deliverySearch');renderLog('allocations','allocationTable','allocationSearch');
+document.getElementById('mItems').textContent=db.items.length;document.getElementById('mStock').textContent=db.items.reduce((a,i)=>a+stock(i),0);document.getElementById('mLow').textContent=db.items.filter(i=>stock(i)<=num(i.reorder)).length;document.getElementById('mAllocated').textContent=db.allocations.reduce((a,x)=>a+num(x.qty),0);
+let recent=db.history.slice(0,8).map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.type)}</td><td>${esc(x.item)}</td><td>${x.qty}</td><td>${esc(x.detail)}</td></tr>`);document.getElementById('recent').innerHTML=table(['Date','Transaction','Item','Qty','Details'],recent);
+let h=db.history.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.type)}</td><td>${esc(x.item)}</td><td>${x.qty}</td><td>${esc(x.detail)}</td><td>${esc(x.ref)}</td></tr>`);h=filterRows(h,document.getElementById('historySearch').value);document.getElementById('historyTable').innerHTML=table(['Date','Type','Item','Qty','Details','Reference'],h)}
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.getElementById(b.dataset.tab).classList.add('active')}));
+document.getElementById('itemForm').addEventListener('submit',e=>{e.preventDefault();let edit=document.getElementById('itemEditId').value,name=document.getElementById('itemName').value.trim(),unit=document.getElementById('itemUnit').value.trim();if(!name||!unit)return;let data={code:document.getElementById('itemCode').value.trim(),name,category:document.getElementById('itemCategory').value.trim(),unit,opening:num(document.getElementById('itemOpening').value),reorder:num(document.getElementById('itemReorder').value)};if(edit){let old=itemById(edit);Object.assign(old,{...data,opening:old.opening});}else{db.items.push({id:id(),...data})}e.target.reset();document.getElementById('itemEditId').value='';document.getElementById('itemOpening').value=0;document.getElementById('itemReorder').value=0;save()});
+window.editItem=x=>{let i=itemById(x);if(!i)return;document.getElementById('itemEditId').value=i.id;document.getElementById('itemCode').value=i.code;document.getElementById('itemName').value=i.name;document.getElementById('itemCategory').value=i.category;document.getElementById('itemUnit').value=i.unit;document.getElementById('itemOpening').value=i.opening;document.getElementById('itemOpening').disabled=true;document.getElementById('itemName').focus();document.getElementById('itemForm').scrollIntoView({behavior:'smooth'})};
+document.getElementById('clearItem').addEventListener('click',()=>{document.getElementById('itemOpening').disabled=false;document.getElementById('itemEditId').value=''});
+window.deleteItem=x=>{if(db.purchases.concat(db.deliveries,db.allocations).some(t=>t.itemId===x)){alert('May transaction na ang item na ito. Hindi ito puwedeng burahin para mapanatili ang records.');return}if(confirm('Delete this item?')){db.items=db.items.filter(i=>i.id!==x);save()}};
+function transaction(formId,type,prefix){document.getElementById(formId).addEventListener('submit',e=>{e.preventDefault();let item=itemById(document.getElementById(prefix+'Item').value),qty=num(document.getElementById(prefix+'Qty').value);if(!item||qty<=0)return;if(type==='Allocation'&&qty>stock(item)){alert('Insufficient stock. Available: '+stock(item)+' '+item.unit);return}
+let x={id:id(),date:document.getElementById(prefix+'Date').value,itemId:item.id,itemName:item.name,qty,unit:item.unit,ref:document.getElementById(prefix+'Ref').value.trim()};
+if(type==='Purchase'){x.party=document.getElementById('pSupplier').value.trim();x.extra='Unit cost: '+num(document.getElementById('pCost').value);x.cost=num(document.getElementById('pCost').value)}
+if(type==='Delivery'){x.party=document.getElementById('dSupplier').value.trim();x.extra='Received by: '+document.getElementById('dBy').value.trim()}
+if(type==='Allocation'){x.to=document.getElementById('aTo').value.trim();x.party=x.to;x.extra=document.getElementById('aPurpose').value.trim()}
+let key=type.toLowerCase()+'s';db[key].push(x);log(type,{date:x.date,itemName:item.name,qty,detail:x.party||x.extra,ref:x.ref});e.target.reset();document.getElementById(prefix+'Date').value=today();save();alert(type+' saved successfully.')})}
+transaction('purchaseForm','Purchase','p');transaction('deliveryForm','Delivery','d');transaction('allocationForm','Allocation','a');
+['inventorySearch','purchaseSearch','deliverySearch','allocationSearch','historySearch'].forEach(x=>document.getElementById(x).addEventListener('input',render));
+function exportCSV(kind){let rows=[],name=kind;if(kind==='inventory'){rows=[['Code','Item','Category','Unit','On Hand','Reorder Level'],...db.items.map(i=>[i.code,i.name,i.category,i.unit,stock(i),i.reorder])] }else if(kind==='history'){rows=[['Date','Type','Item','Qty','Details','Reference'],...db.history.map(x=>[x.date,x.type,x.item,x.qty,x.detail,x.ref])] }else{rows=[['Date','Item','Qty','Unit','Supplier / Allocated To','Reference','Details'],...db[kind].map(x=>[x.date,x.itemName,x.qty,x.unit,x.party||x.to||'',x.ref,x.extra||''])]}let csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=name+'-'+today()+'.csv';a.click();URL.revokeObjectURL(a.href)}
+window.exportCSV=exportCSV;
+function backupData(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));a.download='inventory-backup-'+today()+'.json';a.click();URL.revokeObjectURL(a.href)}
+window.backupData=backupData;
+document.getElementById('restoreFile').addEventListener('change',async e=>{let f=e.target.files[0];if(!f)return;try{let d=JSON.parse(await f.text());if(!Array.isArray(d.items)||!Array.isArray(d.purchases)||!Array.isArray(d.deliveries)||!Array.isArray(d.allocations))throw Error();if(confirm('Restore backup? Current data will be replaced.')){db={...d,history:d.history||[]};save();alert('Backup restored.')}}catch(err){alert('Invalid backup file.')}e.target.value=''});
+['pDate','dDate','aDate'].forEach(x=>document.getElementById(x).value=today());
+render();
+</script>
+</body></html>
